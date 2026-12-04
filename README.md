@@ -58,6 +58,8 @@ This removes the `mod.open:screen-word` entry from `keys.json`, the `mods/screen
 
 Press the key while a terminal has focus. A popup lists every word on that terminal's screen, newest first. When the pane shows another terminal in place of its own (`terminal.show`), the words come from the terminal it shows. Type to filter, then press Enter or click a word to insert it.
 
+If you have already typed part of a word before the cursor, the popup starts with that text in the filter and leaves it out of the list. The typed text runs back from the cursor to the last whitespace, without leading quotes or brackets. Pick a word that starts with it and only the rest is inserted: with `fuz` typed, `fuzzy` adds `zy`. Pick any other word and the mod deletes the typed text, then inserts the whole word.
+
 | Key | What it does |
 |---|---|
 | Typing | Filter. Prefix matches first, then substring, then scattered letters. A lowercase filter ignores case; one with a capital letter matches case exactly. |
@@ -66,9 +68,9 @@ Press the key while a terminal has focus. A popup lists every word on that termi
 | Ctrl+S | Include the last 1000 lines of scrollback, or go back to the screen only. |
 | Esc | Close without inserting. |
 
-Words are split on whitespace. Surrounding quotes and brackets, and trailing punctuation such as `,` `:` `.`, are trimmed. Words shorter than 3 characters are dropped, and each word is listed once. The list shows the first 300 matches; type to narrow it.
+Words are split on whitespace, including non-breaking spaces such as the one after Claude Code's `❯` prompt. Surrounding quotes and brackets, and trailing punctuation such as `,` `:` `.`, are trimmed. Words shorter than 3 characters are dropped, and each word is listed once. The list shows the first 300 matches; type to narrow it.
 
-herdr-app has no command that types text into a terminal, so the mod copies the word to the clipboard, runs herdr-app's paste, then puts your previous clipboard text back. Programs see a normal paste. A clipboard that was empty or held something other than text, such as an image, is left holding the word.
+herdr-app has no command that types text into a terminal, so the mod copies the word to the clipboard, runs herdr-app's paste, then puts your previous clipboard text back. To find the text typed before the cursor, it selects from the cursor to the start of the line and copies that the same way, so the selection can flash for a moment. Programs see a normal paste. A clipboard that was empty or held something other than text, such as an image, is left holding the word.
 
 ## Commands
 

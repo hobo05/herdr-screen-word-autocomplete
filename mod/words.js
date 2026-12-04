@@ -7,7 +7,7 @@ export function extractWordsNewestFirst(text) {
   const seen = new Set();
   const words = [];
   for (let i = lines.length - 1; i >= 0; i--) {
-    const parts = lines[i].split(/[ \t\r]+/);
+    const parts = lines[i].split(/\s+/);
     for (let j = parts.length - 1; j >= 0; j--) {
       const word = trimJunk(parts[j]);
       if ([...word].length >= MIN_WORD_LENGTH && !seen.has(word)) {
@@ -17,6 +17,19 @@ export function extractWordsNewestFirst(text) {
     }
   }
   return words;
+}
+
+export function partialWordBeforeCursor(lineStartToCursor, cursorCol) {
+  const beforeCursor = [...lineStartToCursor].slice(0, cursorCol).join("");
+  const lastPart = beforeCursor.split(/\s/).pop();
+  let start = 0;
+  while (start < lastPart.length && LEADING_JUNK.includes(lastPart[start])) start++;
+  return lastPart.slice(start);
+}
+
+export function textToInsert(word, typed) {
+  if (typed && word.startsWith(typed)) return { erase: 0, text: word.slice(typed.length) };
+  return { erase: [...typed].length, text: word };
 }
 
 function trimJunk(part) {

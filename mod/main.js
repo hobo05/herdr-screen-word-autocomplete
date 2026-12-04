@@ -1,7 +1,7 @@
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, ScrollHandle } from "gpui-base";
-import { hc, run, focused, props, closeOverlay, notify, theme, settings } from "herdr";
-import { extractWordsNewestFirst, filterWords } from "./words.js";
+import { hc, run, focused, terminals, props, closeOverlay, notify, theme, settings } from "herdr";
+import { extractWordsNewestFirst, filterWords, partialWordBeforeCursor, textToInsert } from "./words.js";
 import { terminalOnScreen } from "./focus.js";
 import { clipboardTextOrNull, copiedToClipboard } from "./clipboard.js";
 
@@ -11,6 +11,8 @@ const ROW_HEIGHT = 28;
 const VISIBLE_ROWS = 12;
 const COPY_SETTLE_MS = 150;
 const PASTE_SETTLE_MS = 300;
+const SELECTION_POLL_MS = 20;
+const SELECTION_POLL_TRIES = 15;
 
 export default class ScreenWord extends View {
   init(_props, cx) {
@@ -22,6 +24,7 @@ export default class ScreenWord extends View {
     this.loading = true;
     this.problem = null;
     this.inserting = false;
+    this.typed = "";
     this.scroll = ScrollHandle.new();
     this.handle = cx.focus_handle();
     this.input = InputState.new({ placeholder: "Filter words…" });
@@ -35,6 +38,55 @@ export default class ScreenWord extends View {
     this.input.focus();
     cx.timer.after(600, () => this.input.focus());
     this.load(cx);
+    if (this.terminal) this.prefillTypedWord(cx);
+  }
+
+  prefillTypedWord(cx) {
+    cx.spawn(async (cx) => {
+      const typed = await this.partialWordAtCursor(cx);
+      if (!typed || this.input.value()) return;
+      this.typed = typed;
+      this.input.set_value(typed);
+      this.query = typed;
+      this.at = 0;
+      cx.notify();
+    });
+  }
+
+  selectionOfTerminal() {
+    const shown = terminals().find((t) => t.address === this.terminal);
+    return shown ? shown.selection : focused()?.selection ?? null;
+  }
+
+  async cursorCell(cx) {
+    run("terminal.select", { terminal: this.terminal, at: "cursor", mode: "cell" });
+    for (let i = 0; i < SELECTION_POLL_TRIES; i++) {
+      const selection = this.selectionOfTerminal();
+      const isSingleCell =
+        selection && selection.start.row === selection.end.row && selection.start.col === selection.end.col;
+      if (isSingleCell) return selection.end;
+      await cx.sleep(SELECTION_POLL_MS);
+    }
+    return null;
+  }
+
+  async partialWordAtCursor(cx) {
+    const previous = await clipboardTextOrNull();
+    if (previous === null) return "";
+    try {
+      const cursor = await this.cursorCell(cx);
+      if (!cursor || cursor.col === 0) return "";
+      run("terminal.adjust_selection", { terminal: this.terminal, direction: "line_start" });
+      await cx.sleep(SELECTION_POLL_MS);
+      run("terminal.copy");
+      await cx.sleep(COPY_SETTLE_MS);
+      const lineStartToCursor = await clipboardTextOrNull();
+      if (lineStartToCursor === null || lineStartToCursor === previous) return "";
+      return partialWordBeforeCursor(lineStartToCursor.split("\n")[0], cursor.col);
+    } finally {
+      run("terminal.clear_selection", { terminal: this.terminal });
+      await copiedToClipboard(previous);
+    }
   }
 
   load(cx) {
@@ -64,7 +116,7 @@ export default class ScreenWord extends View {
   }
 
   shown() {
-    return filterWords(this.words, this.query);
+    return filterWords(this.words, this.query).filter((word) => word !== this.typed);
   }
 
   close() {
@@ -76,8 +128,14 @@ export default class ScreenWord extends View {
     this.inserting = true;
     cx.notify();
     cx.spawn(async (cx) => {
+      const { erase, text } = textToInsert(word, this.typed);
+      if (erase > 0) await hc(["keys", this.terminal, ...Array(erase).fill("backspace")]);
+      if (!text) {
+        this.close();
+        return;
+      }
       const previous = await clipboardTextOrNull();
-      if (!(await copiedToClipboard(word))) {
+      if (!(await copiedToClipboard(text))) {
         notify({
           title: "screen-word",
           body: "No clipboard tool found. Install wl-clipboard, xclip or xsel.",
