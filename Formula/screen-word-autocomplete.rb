@@ -1,8 +1,8 @@
 class ScreenWordAutocomplete < Formula
   desc "Pick a word from a herdr-app terminal's output and insert it"
   homepage "https://github.com/hobo05/herdr-screen-word-autocomplete"
-  url "https://github.com/hobo05/herdr-screen-word-autocomplete/archive/refs/tags/v1.0.1.tar.gz"
-  sha256 "745f48f52ad5cb9d5a8cec7b5d8611d0d2b5bae87ca2fcd87bb7726af1ec4929"
+  url "https://github.com/hobo05/herdr-screen-word-autocomplete/archive/refs/tags/v1.0.2.tar.gz"
+  sha256 "448fa336a8cb530896631bd7bc13e4823d3fdb8405aba0ddf066dd499e4145b6"
   license "MIT"
   head "https://github.com/hobo05/herdr-screen-word-autocomplete.git", branch: "main"
 
